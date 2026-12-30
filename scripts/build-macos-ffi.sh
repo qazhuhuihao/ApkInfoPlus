@@ -19,7 +19,8 @@ if [[ "${1:-}" == --test ]]; then
     xcrun --sdk macosx swiftc -swift-version 6 -O -application-extension -warnings-as-errors \
         -target "arm64-apple-macosx$MACOSX_DEPLOYMENT_TARGET" \
         -module-cache-path "$build_dir/swift-module-cache" \
-        -I crates/apkinfo-ffi/include macos/Shared/*.swift macos/Tests/BridgeTests.swift \
+        -I crates/apkinfo-ffi/include macos/Shared/*.swift \
+        macos/APKPreview/*.swift macos/APKThumbnail/*.swift macos/Tests/*.swift \
         "$library" -liconv -Xlinker -dead_strip -o "$tests"
     "$tests" "$@"
 fi

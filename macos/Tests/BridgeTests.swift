@@ -6,6 +6,7 @@ import Foundation
 @main
 enum BridgeTests {
   static func main() throws {
+    QuickLookTests.run()
     let fixture = URL(fileURLWithPath: "crates/core/testdata/resbrowse/plain.apk")
     try checkMissingIcon(fixture)
     try checkErrors(fixture)

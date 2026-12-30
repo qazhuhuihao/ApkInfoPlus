@@ -1,8 +1,28 @@
 # 在 macOS 用 Swift 读取单个 APK
 
-本模块为两个原生扩展准备共享的解析与图像处理代码。命令行测试直接链接静态库，无需注册 Finder 扩展。
+[预览](APKPreview/PreviewViewController.swift)和[缩略图](APKThumbnail/ThumbnailProvider.swift)共用 Swift 接口，各自静态链接 Rust 解析核心。只处理单个 APK，不依赖主程序进程。命令行测试无需注册 Finder 扩展。
 
-## 构建和验证
+## ARM64 本地打包与 Quick Look 验收
+
+在仓库根目录运行 `bash scripts/package-macos-arm64.sh`，或在末尾指定另一个输出目录。需要已有的 LibChecker 规则包和许可证、Python 3.11+、ARM64 Rust 工具链和 Apple Command Line Tools。脚本默认生成 `dist/APK Info Plus.app`，遇到同名包会停止。先签名两个沙箱扩展，再对宿主做本地临时签名并校验整个包。构建脚本不会安装应用或登记扩展。
+
+两个扩展只匹配 `public.archive.apk` 与 `com.android.package-archive`，不声明通用 ZIP 或归档类型。系统授予对所选文件的只读访问权限。扩展不设置默认打开应用。
+
+需要在当前用户下测试时，可以单独登记本次构建的两个扩展。路径需指向要保留的应用包。
+
+```sh
+plugins="$PWD/dist/APK Info Plus.app/Contents/PlugIns"
+pluginkit -a "$plugins/APKPreview.appex"
+pluginkit -a "$plugins/APKThumbnail.appex"
+pluginkit -m -A -D -v -i to.feng.apkinfoplus.preview
+pluginkit -m -A -D -v -i to.feng.apkinfoplus.thumbnail
+```
+
+核对输出的扩展路径后，在 Finder 中选中一个有图标的 APK，按空格检查应用名、包名和版本，再在启用了图标预览的目录中检查缩略图。无可用图标时，预览仍显示基础信息，缩略图交由系统回退。`qlmanage -p "/path/to/app.apk"` 可以单独检查系统预览面板。导出模式无法可靠验证视图型预览。
+
+移动或移除测试包之前，可用 `pluginkit -r "$plugins/APKPreview.appex"` 和 `pluginkit -r "$plugins/APKThumbnail.appex"` 取消对应路径的测试登记。
+
+## 静态库与命令行验证
 
 在仓库根目录运行，使用已有的 ARM64 Rust 工具链和 Apple Command Line Tools。
 
@@ -15,7 +35,7 @@ cargo test --locked -p apkinfo-ffi
 
 脚本从主应用的 Info.plist 读取部署目标，同时传给 Rust、C 和 Swift 编译器。默认输出为 `target/aarch64-apple-darwin/release/libapkinfo_ffi.a`，支持通过 `CARGO_TARGET_DIR` 指定构建目录。
 
-`--test` 先验证仓库的无图标 APK、异常输入和释放行为。可追加多个带图标的本地 APK，测试依次请求 64、128、256 像素，在 Rust 结果释放后绘制图像并比较两个入口的像素。测试只读取样本。
+`--test` 先检查扩展入口、1× 和 2× 图标居中缩放，再验证仓库的无图标 APK、异常输入和释放行为。可追加多个带图标的本地 APK，测试依次请求 64、128、256 像素，在 Rust 结果释放后绘制图像并比较两个入口的像素。测试只读取样本。
 
 ## Swift 调用
 
