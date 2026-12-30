@@ -1,0 +1,4 @@
+module APKInfoFFI {
+    header "apkinfo.h"
+    export *
+}

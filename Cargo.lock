@@ -75,6 +75,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "apkinfo-ffi"
+version = "0.7.0"
+dependencies = [
+ "apkinfo-core",
+ "serde_json",
+]
+
+[[package]]
 name = "apkinfoplus"
 version = "0.7.0"
 dependencies = [
