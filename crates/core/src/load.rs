@@ -1,4 +1,20 @@
-//! 一站式加载：文件路径 → [`Loaded`]（界面模型 + 图标候选 + 可继续渲染图标的会话）。
+//! 完整加载 [`load()`] 返回可继续渲染和导出的 [`Loaded`]。
+//! 只读一个 APK 时，按需选择 [`load_preview`] 或 [`load_thumbnail`]。
+//! 预览结果已经含图标，同一请求无需再调用缩略图接口。
+//!
+//! ```no_run
+//! use apkinfo_core::load::{load_preview, IconData, PreviewOptions};
+//! use std::path::Path;
+//!
+//! let options = PreviewOptions { locale: Some("zh-CN"), icon_size: 128 };
+//! let preview = load_preview(Path::new("example.apk"), &options)?;
+//! match preview.icon {
+//!     Some(IconData::Encoded(bytes)) => println!("原始位图 {} 字节", bytes.len()),
+//!     Some(IconData::Rgba(img)) => println!("渲染图标 {} × {}", img.width, img.height),
+//!     None => println!("无可用图标"),
+//! }
+//! # Ok::<(), apkinfo_core::load::LoadError>(())
+//! ```
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,7 +26,10 @@ use crate::icon::{
     self, collect_candidates, IconCandidate, IconKind, IconRenderer, IconSource, RgbaImage,
 };
 use crate::info::{ApkInfo, ArchiveKind};
-use crate::model::ResourceInfo;
+use crate::model::{ApkMeta, ResourceInfo};
+
+mod preview;
+pub use preview::{load_preview, load_thumbnail, IconData, PreviewInfo, PreviewOptions};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
@@ -175,18 +194,7 @@ fn finish(
         reader.take_resources_with(crate::icon::keep_render_string),
     ));
 
-    // 主图标：资源表里 density 最高的那条；没有资源表时退回原始引用值。
-    let main_icon_path = meta
-        .icon_paths
-        .iter()
-        .max_by_key(|(d, _)| **d)
-        .map(|(_, p)| p.clone())
-        .or_else(|| meta.application_icon.clone())
-        .or_else(|| {
-            meta.launchable_activities
-                .iter()
-                .find_map(|a| a.icon.clone())
-        });
+    let main_icon_path = main_icon_path(&meta).map(str::to_owned);
 
     let mut info;
     let mut archive_icon = None;
@@ -212,6 +220,7 @@ fn finish(
                 .and_then(|m| m.total_size)
                 .or(Some(size));
             info.base_apk_entry = c.base_entry.clone();
+            info.refresh_text_info();
             native_libs.extend(c.split_native_libs);
             archive_icon = c.icon_bytes;
         }
@@ -221,18 +230,22 @@ fn finish(
     }
     info.native_libs = native_libs;
     info.dex = dex;
-    info.main_icon_path = main_icon_path.clone();
-    info.refresh_text_info();
+    info.main_icon_path = main_icon_path;
 
     let mut session = IconSession {
         reader,
         resources,
         archive_icon,
     };
-    let icons = info.meta.icon_paths.clone();
+
     let mut candidates = {
         let (resources, me) = session.renderer();
-        collect_candidates(me, &resources, main_icon_path.as_deref(), &icons)
+        collect_candidates(
+            me,
+            &resources,
+            info.main_icon_path.as_deref(),
+            &info.meta.icon_paths,
+        )
     };
     if session.archive_icon.is_some() {
         // 归档包自带的图标优先展示：它是发布者挑好的最终样子。
@@ -258,28 +271,40 @@ fn finish(
     })
 }
 
-/// 过滤给图标渲染器的资源表，见 `finish` 里的说明。
-fn icon_resources(all: BTreeMap<u32, ResourceInfo>) -> BTreeMap<u32, ResourceInfo> {
-    all.into_iter()
-        .filter(|(_, r)| {
-            matches!(
-                r.type_name.as_str(),
-                "drawable"
-                    | "mipmap"
-                    | "color"
-                    | "attr"
-                    | "xml"
-                    | "raw"
-                    | "anim"
-                    | "animator"
-                    | "interpolator"
-            ) || (r.type_name == "string" && !r.file_paths.is_empty())
-                || r.file_paths.iter().any(|p| {
-                    p.starts_with("res/")
-                        || p.split_once('/')
-                            .is_some_and(|(_, path)| path.starts_with("res/"))
-                })
-                || !r.references.is_empty()
+/// 按 density 降序，缺资源表时退到 application / 启动 Activity 的原始引用。
+fn main_icon_path(meta: &ApkMeta) -> Option<&str> {
+    meta.icon_paths
+        .last_key_value()
+        .map(|(_, p)| p.as_str())
+        .or(meta.application_icon.as_deref())
+        .or_else(|| {
+            meta.launchable_activities
+                .iter()
+                .find_map(|a| a.icon.as_deref())
         })
-        .collect()
+}
+
+/// 过滤给图标渲染器的资源表，见 `finish` 里的说明。
+fn icon_resources(mut all: BTreeMap<u32, ResourceInfo>) -> BTreeMap<u32, ResourceInfo> {
+    all.retain(|_, r| {
+        matches!(
+            r.type_name.as_str(),
+            "drawable"
+                | "mipmap"
+                | "color"
+                | "attr"
+                | "xml"
+                | "raw"
+                | "anim"
+                | "animator"
+                | "interpolator"
+        ) || (r.type_name == "string" && !r.file_paths.is_empty())
+            || r.file_paths.iter().any(|p| {
+                p.starts_with("res/")
+                    || p.split_once('/')
+                        .is_some_and(|(_, path)| path.starts_with("res/"))
+            })
+            || !r.references.is_empty()
+    });
+    all
 }

@@ -22,6 +22,7 @@ use crate::model::ResourceInfo;
 pub use candidates::{banner_candidates, collect_candidates, IconCandidate, IconKind};
 pub use original::{zip_files, OriginalFile};
 pub(crate) use path::looks_like_path_data;
+pub(crate) use resolve::is_bitmap_path;
 
 /// 图标文件访问。
 pub trait IconSource {
@@ -214,7 +215,7 @@ pub fn decode_bitmap(bytes: &[u8]) -> Option<RgbaImage> {
         });
     match decoded.ok_or(()) {
         Ok(img) => {
-            let rgba = img.to_rgba8();
+            let rgba = img.into_rgba8();
             let (width, height) = rgba.dimensions();
             Some(RgbaImage {
                 width,

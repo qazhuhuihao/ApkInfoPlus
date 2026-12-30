@@ -143,7 +143,7 @@ fn display_label(path: &str, kind: IconKind, dpi_label: Option<&str>) -> String 
     }
 }
 
-/// Android TV 横幅（`android:banner`）的候选：资源的全部变体按 [`file_score`] 从好到差，
+/// Android TV 横幅（`android:banner`）的候选：资源的全部变体按 `file_score` 从好到差，
 /// 已在 `existing` 里的跳过；标签带 `TV banner` 前缀以和启动图标区分。
 pub fn banner_candidates(
     resources: &BTreeMap<u32, ResourceInfo>,

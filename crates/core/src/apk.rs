@@ -11,7 +11,7 @@ use crate::dex::DexInfo;
 use crate::info::{native_libs_from_entries, ArchiveKind, NativeLib};
 use crate::manifest;
 use crate::model::{ApkMeta, ResourceInfo};
-use crate::zip::{Archive, ReadSeek, ZipError};
+use crate::zip::{Archive, ReadSeek, ZipError, MAX_READ_BYTES};
 
 const MANIFEST: &str = "AndroidManifest.xml";
 const RESOURCES: &str = "resources.arsc";
@@ -36,7 +36,7 @@ impl ApkReader {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ApkError> {
         let path = path.as_ref();
         let file = std::fs::File::open(path).map_err(ZipError::from)?;
-        let mut reader = Self::from_reader(Box::new(std::io::BufReader::new(file)))?;
+        let mut reader = Self::from_reader(Box::new(crate::zip::ZipBuffer::from_start(file)))?;
         reader.is_bundle = ArchiveKind::from_path(path) == ArchiveKind::Aab;
         Ok(reader)
     }
@@ -64,31 +64,33 @@ impl ApkReader {
         if self.is_bundle {
             return self.parse_bundle();
         }
-        let manifest_bytes = self.read_file(MANIFEST)?;
-        let doc = match axml::parse_document(&manifest_bytes) {
-            Ok(d) => d,
-            Err(e) => {
-                log::warn!("manifest parse failed: {e}");
-                return None;
-            }
-        };
-        let mut meta = manifest::parse_manifest(&doc);
-
-        if let Some(arsc) = self.read_file(RESOURCES) {
-            match ResourceTable::parse(&arsc) {
-                Ok(table) => {
-                    crate::strres::resolve_labels(&table, &table.locales(), &mut meta);
-                    resolve_icon_paths(&table, &mut meta);
-                    meta.locales = table.locales();
-                    meta.densities = table.densities();
-                    self.table = Some(table);
-                }
-                Err(e) => log::warn!("arsc parse failed: {e}"),
-            }
+        let mut meta = manifest::parse_manifest(&self.read_manifest(MAX_READ_BYTES)?);
+        if let Some(table) = self.read_table(MAX_READ_BYTES) {
+            let locales = table.locales();
+            crate::strres::resolve_labels(&table, &locales, &mut meta);
+            meta.locales = locales;
+            resolve_icon_paths(&table, &mut meta);
+            meta.densities = table.densities();
+            self.table = Some(table);
         }
-
-        meta.native_codes = scan_native_codes(&self.files);
+        meta.native_codes = self.native_codes();
         Some(meta)
+    }
+
+    pub(crate) fn read_manifest(&self, limit: u64) -> Option<axml::XmlElement> {
+        axml::parse_document(&self.read_limited(MANIFEST, limit)?)
+            .map_err(|e| log::warn!("manifest parse failed: {e}"))
+            .ok()
+    }
+
+    pub(crate) fn read_table(&self, limit: u64) -> Option<ResourceTable> {
+        ResourceTable::parse(&self.read_limited(RESOURCES, limit)?)
+            .map_err(|e| log::warn!("arsc parse failed: {e}"))
+            .ok()
+    }
+
+    pub(crate) fn native_codes(&self) -> Vec<String> {
+        scan_native_codes(&self.files)
     }
 
     fn parse_bundle(&mut self) -> Option<ApkMeta> {
@@ -216,8 +218,12 @@ impl ApkReader {
 
     /// 读取条目内容；不存在或解压失败返回 `None`。
     pub fn read_file(&self, name: &str) -> Option<Vec<u8>> {
+        self.read_limited(name, MAX_READ_BYTES)
+    }
+
+    pub(crate) fn read_limited(&self, name: &str, limit: u64) -> Option<Vec<u8>> {
         let mut archive = self.archive.lock().unwrap_or_else(|e| e.into_inner());
-        match archive.read(name) {
+        match archive.read_limited(name, limit) {
             Ok(b) => Some(b),
             Err(ZipError::NotFound(_)) => None,
             Err(e) => {
@@ -307,7 +313,7 @@ impl ApkReader {
 
 pub(crate) use crate::strres::parse_res_ref;
 
-fn resolve_icon_paths(table: &ResourceTable, meta: &mut ApkMeta) {
+pub(crate) fn resolve_icon_paths(table: &ResourceTable, meta: &mut ApkMeta) {
     let Some(res_id) = meta.application_icon.as_deref().and_then(parse_res_ref) else {
         return;
     };

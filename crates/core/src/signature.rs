@@ -25,8 +25,7 @@ pub fn parse_file(path: &Path) -> Result<SignatureInfo, String> {
 /// `source_entry` 记下取自哪个条目。
 pub fn parse_archive_base(path: &Path) -> Result<SignatureInfo, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
-    let mut zip =
-        crate::zip::open_archive(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
+    let mut zip = crate::zip::open_buffered(file).map_err(|e| e.to_string())?;
     let apks: Vec<String> = zip
         .file_names()
         .filter_map(|n| n.ok().map(|c| c.into_owned()))
@@ -79,7 +78,7 @@ pub fn parse_reader<R: Read + Seek>(mut f: R) -> Result<SignatureInfo, String> {
 
     // ---- v1：META-INF/*.RSA|DSA|EC ----
     f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-    match crate::zip::open_archive(std::io::BufReader::new(f)) {
+    match crate::zip::open_buffered(f) {
         Ok(mut zip) => {
             let names: Vec<String> = zip
                 .file_names()

@@ -1,6 +1,9 @@
 //! ZIP 读取封装：APK 本身就是 ZIP，归档包（XAPK 等）也是。
 //! 提供按名查找（含大小写不敏感回退）、读取到内存、流式解压到文件。
 
+mod buffer;
+pub(crate) use buffer::ZipBuffer;
+
 use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::{Component, Path};
@@ -77,7 +80,7 @@ impl<R: Read + Seek> Archive<R> {
     pub fn file_sizes(&mut self) -> Vec<(String, u64)> {
         (0..self.inner.len())
             .filter_map(|i| {
-                let f = self.inner.by_index_raw(i).ok()?;
+                let f = self.inner.by_index_data(i).ok()?;
                 if f.is_dir() {
                     return None;
                 }
@@ -115,7 +118,8 @@ impl<R: Read + Seek> Archive<R> {
     /// 条目解压后的大小。
     pub fn entry_size(&mut self, name: &str) -> Option<u64> {
         let real = self.resolve_name(name)?;
-        self.inner.by_name(&real).ok().map(|f| f.size())
+        let index = self.inner.index_for_name(&real)?;
+        self.inner.by_index_data(index).ok().map(|f| f.size())
     }
 
     /// 读取条目全部内容到内存（上限 [`MAX_READ_BYTES`]，防 zip bomb）。
@@ -182,6 +186,13 @@ impl<R: Read + Seek> Archive<R> {
         std::io::Write::flush(&mut out)?;
         Ok(())
     }
+}
+
+/// 磁盘上的归档和签名读取共用同一缓冲策略。调用时流应在起点。
+pub(crate) fn open_buffered<R: Read + Seek>(
+    reader: R,
+) -> zip::result::ZipResult<zip::ZipArchive<ZipBuffer<R>>> {
+    open_archive(ZipBuffer::from_start(reader))
 }
 
 /// 打开 zip，替代 `zip::ZipArchive::new`。
@@ -256,6 +267,21 @@ mod tests {
     }
 
     #[test]
+    fn listing_sizes_keeps_archive_position() {
+        let bytes = make_zip();
+        let initial = Archive::from_bytes(bytes.clone())
+            .unwrap()
+            .inner
+            .into_inner()
+            .position();
+        let mut archive = Archive::from_bytes(bytes).unwrap();
+        assert_eq!(archive.file_sizes().len(), 2);
+        assert_eq!(archive.entry_size("res/a.txt"), Some(5));
+        let after = archive.inner.into_inner().position();
+        assert_eq!(after, initial);
+    }
+
+    #[test]
     fn lists_files_and_reads_with_fallbacks() {
         let mut a = Archive::from_bytes(make_zip()).unwrap();
         assert_eq!(a.file_names(), vec!["res/a.txt", "AndroidManifest.xml"]);
@@ -284,7 +310,7 @@ mod tests {
         prefixed.extend_from_slice(&plain);
         let mut c = Cursor::new(prefixed.clone());
         assert!(!starts_at_zero(&mut c).unwrap());
-        let mut a = Archive::from_bytes(prefixed).unwrap();
+        let mut a = Archive::new(ZipBuffer::from_start(Cursor::new(prefixed))).unwrap();
         assert_eq!(a.read("res/a.txt").unwrap(), b"hello");
         // 带注释：末尾 22 字节不是 EOCD，同样走 Detect
         let mut buf = Cursor::new(Vec::new());
@@ -298,7 +324,8 @@ mod tests {
         }
         let bytes = buf.into_inner();
         assert!(!starts_at_zero(&mut Cursor::new(bytes.clone())).unwrap());
-        assert_eq!(Archive::from_bytes(bytes).unwrap().read("x").unwrap(), b"1");
+        let mut a = Archive::new(ZipBuffer::from_start(Cursor::new(bytes))).unwrap();
+        assert_eq!(a.read("x").unwrap(), b"1");
         assert!(!starts_at_zero(&mut Cursor::new(vec![0u8; 5])).unwrap());
     }
 

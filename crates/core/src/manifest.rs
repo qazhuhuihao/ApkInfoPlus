@@ -36,39 +36,13 @@ pub fn parse_manifest(doc: &XmlElement) -> ApkMeta {
     };
     let attr = |el: &XmlElement, k: &str| el.attr(k).map(str::to_string);
 
-    meta.package_name = attr(manifest, "package");
-    meta.version_code = parse_int(manifest.attr("versionCode"));
-    meta.version_name = attr(manifest, "versionName");
-    // 混淆 APK 可能无法通过属性名找到 package / versionName，启发式兜底
-    if meta.package_name.is_none() {
-        meta.package_name = guess_package_name(manifest);
-    }
-    if meta.version_name.is_none() {
-        meta.version_name = guess_version_name(manifest);
-    }
-    meta.compile_sdk_version = parse_int(manifest.attr("compileSdkVersion"));
-    meta.compile_sdk_version_codename = attr(manifest, "compileSdkVersionCodename");
-    meta.platform_build_version_name = attr(manifest, "platformBuildVersionName");
-    meta.platform_build_version_code = parse_int(manifest.attr("platformBuildVersionCode"));
-
-    if let Some(sdk) = manifest.child("uses-sdk") {
-        meta.min_sdk_version = parse_int(sdk.attr("minSdkVersion"));
-        meta.target_sdk_version = parse_int(sdk.attr("targetSdkVersion"));
-    }
-
-    // `uses-permission-sdk-23` 与带 maxSdkVersion 的声明也算权限；后者在名字后标注上限，
-    // 与 aapt2 `maxSdkVersion='28'` 的信息等价，便于一眼看出「仅旧系统申请」。
-    for el in manifest
-        .children_named("uses-permission")
-        .chain(manifest.children_named("uses-permission-sdk-23"))
-    {
-        if let Some(name) = el.attr("name").filter(|n| !n.is_empty()) {
-            let mut entry = name.to_string();
-            if let Some(max) = el.attr("maxSdkVersion").filter(|m| !m.is_empty()) {
-                entry.push_str(&format!(" (maxSdk {})", max));
-            }
-            meta.permissions.push(entry);
+    read_identity(manifest, &mut meta);
+    for (name, max_sdk) in permissions(manifest) {
+        let mut entry = name.to_string();
+        if let Some(max) = max_sdk {
+            entry.push_str(&format!(" (maxSdk {})", max));
         }
+        meta.permissions.push(entry);
     }
 
     for el in manifest.children_named("uses-feature") {
@@ -105,13 +79,7 @@ pub fn parse_manifest(doc: &XmlElement) -> ApkMeta {
                 .filter(|c| c.name == "activity" || c.name == "activity-alias")
                 .find_map(|c| attr(c, "banner"))
         });
-        for activity in &app.children {
-            if activity.name != "activity" && activity.name != "activity-alias" {
-                continue;
-            }
-            if !is_launchable_activity(activity) {
-                continue;
-            }
+        for activity in launchers(app) {
             meta.launchable_activities.push(ActivityInfo {
                 name: attr(activity, "name").or_else(|| guess_class_name(activity)),
                 label: attr(activity, "label"),
@@ -120,6 +88,47 @@ pub fn parse_manifest(doc: &XmlElement) -> ApkMeta {
         }
     }
     meta
+}
+
+/// 完整解析和预览共用版本、SDK 和混淆包名的推断规则。
+pub(crate) fn read_identity(manifest: &XmlElement, meta: &mut ApkMeta) {
+    let attr = |k: &str| manifest.attr(k).map(str::to_owned);
+    meta.package_name = attr("package");
+    meta.version_code = parse_int(manifest.attr("versionCode"));
+    meta.version_name = attr("versionName");
+    // 混淆 APK 可能无法通过属性名找到 package / versionName，启发式兜底
+    if meta.package_name.is_none() {
+        meta.package_name = guess_package_name(manifest);
+    }
+    if meta.version_name.is_none() {
+        meta.version_name = guess_version_name(manifest);
+    }
+    meta.compile_sdk_version = parse_int(manifest.attr("compileSdkVersion"));
+    meta.compile_sdk_version_codename = attr("compileSdkVersionCodename");
+    meta.platform_build_version_name = attr("platformBuildVersionName");
+    meta.platform_build_version_code = parse_int(manifest.attr("platformBuildVersionCode"));
+
+    if let Some(sdk) = manifest.child("uses-sdk") {
+        meta.min_sdk_version = parse_int(sdk.attr("minSdkVersion"));
+        meta.target_sdk_version = parse_int(sdk.attr("targetSdkVersion"));
+    }
+}
+
+/// 预览只需计数，完整解析还要保留 maxSdkVersion。
+pub(crate) fn permissions(manifest: &XmlElement) -> impl Iterator<Item = (&str, Option<&str>)> {
+    manifest
+        .children_named("uses-permission")
+        .chain(manifest.children_named("uses-permission-sdk-23"))
+        .filter_map(|el| {
+            let name = el.attr("name").filter(|n| !n.is_empty())?;
+            Some((name, el.attr("maxSdkVersion").filter(|v| !v.is_empty())))
+        })
+}
+
+pub(crate) fn launchers(app: &XmlElement) -> impl Iterator<Item = &XmlElement> {
+    app.children.iter().filter(|el| {
+        matches!(el.name.as_str(), "activity" | "activity-alias") && is_launchable_activity(el)
+    })
 }
 
 fn collect_components(app: &XmlElement, package: Option<&str>) -> Vec<ComponentInfo> {
@@ -276,10 +285,10 @@ fn guess_class_name(el: &XmlElement) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn el(name: &str, attrs: &[(&str, &str)], children: Vec<XmlElement>) -> XmlElement {
+    pub(crate) fn el(name: &str, attrs: &[(&str, &str)], children: Vec<XmlElement>) -> XmlElement {
         XmlElement {
             name: name.into(),
             attributes: attrs
