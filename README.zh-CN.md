@@ -2,9 +2,24 @@
 
 [English](README.md) | 简体中文
 
-[![CI](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/huanfeng/ApkInfoPlus)](https://github.com/huanfeng/ApkInfoPlus/releases)
+[![Upstream CI](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml)
+[![Upstream release](https://img.shields.io/github/v/release/huanfeng/ApkInfoPlus?label=upstream)](https://github.com/huanfeng/ApkInfoPlus/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## 在 Apple Silicon Mac 上预览 APK
+
+本仓库基于 [huanfeng/ApkInfoPlus v0.7.0](https://github.com/huanfeng/ApkInfoPlus/tree/v0.7.0)，新增两个 macOS 扩展。
+在 Finder 中选中单个 `.apk`，按 **空格键** 即可查看应用名称、包名、版本、文件大小、SDK 版本、原生库架构和声明的权限数量。开启图标预览后，Finder 还能用应用图标显示文件缩略图。
+
+| 空格预览 | 文件缩略图 |
+|:---:|:---:|
+| <img src="docs/images/quicklook-preview.png" width="520" alt="Quick Look 显示示例应用的包名、版本和 SDK 等信息"> | <img src="docs/images/quicklook-thumbnail.png" width="96" alt="使用示例应用图标的 APK 缩略图"> |
+
+请按[带 Quick Look 的 ARM64 构建说明](#构建带-quick-look-的-arm64-应用)打包。两个扩展只读所选文件，无需启动主程序或调用 ADB。分包和 AAB 仍用主程序查看。
+
+Quick Look 直接调用 Rust 轻量接口，跳过 DEX 分析、签名解析和整包哈希。用总计 224.80 MiB 的 10 个 APK 测试，预览和缩略图两种模式的逻辑读取量各为 7.28 MiB。[性能实测](macos/README.md#性能实测)中列出了逻辑读取量和解析进程的峰值内存。
+
+## APK Info Plus 桌面应用
 
 轻量、跨平台（Windows / macOS / Linux）的 Android 安装包查看与安装工具。拖一个 APK / XAPK / APKM / APKS / AAB 进来，
 包信息、图标、权限、签名证书、用到的第三方 SDK 一眼看全，还能直接装到手机上。
@@ -66,7 +81,7 @@
 
 ## 安装
 
-从 [Releases](https://github.com/huanfeng/ApkInfoPlus/releases) 下载：
+原版桌面应用可从[上游 Releases](https://github.com/huanfeng/ApkInfoPlus/releases) 下载。这些安装包不含本仓库的 Quick Look 扩展。
 
 | 平台 | 文件 |
 |---|---|
@@ -119,6 +134,19 @@ Scoop 清单使用便携模式，并持久化 `config.toml` 与 `data`，配置�
 
 ## 构建
 
+### 构建带 Quick Look 的 ARM64 应用
+
+在 Apple Silicon Mac 上准备好 Rust 稳定版及 `aarch64-apple-darwin` 目标、Python 3.11+ 和包含 Swift 6 的 Apple Command Line Tools。在本仓库根目录运行以下命令。
+
+```sh
+python3 scripts/sync-libchecker-rules.py
+bash scripts/package-macos-arm64.sh
+```
+
+脚本生成 `dist/APK Info Plus.app`，完成本地临时签名并校验主程序和两个扩展。遇到同名应用包会停止。可以将应用移到“应用程序”后在 Finder 验证，也可以按[本地测试步骤](macos/README.md#quick-look)直接登记扩展。原有通用版 DMG 打包脚本不包含这两个扩展。
+
+### 桌面应用和命令行工具
+
 `windui` 默认用 crates.io 的发布版。要连同本地的 `wind-ui-rust` 源码一起改，在仓库根目录建
 `.cargo/config.toml`（已在 .gitignore 里）：
 
@@ -162,6 +190,8 @@ cargo run -p apkinfo-core --bin apkinfo -- libs path/to/app.apk   # 命令行查
 ```
 crates/core   apkinfo-core：解析核心库（zip / axml / arsc / manifest / icon / signature / adb / installer / tools）+ apkinfo 命令行
 crates/app    apkinfoplus：windui 桌面应用（ui / state / actions / config / i18n）
+crates/apkinfo-ffi   Rust 静态库及供 Swift 调用的 C 接口
+macos/               Swift 解析封装、Quick Look 扩展及测试
 packaging/                                                 macOS Info.plist、Linux .desktop
 scripts/                                                   版本号同步、LibChecker 规则同步、Android 权限 / 语言数据生成与各平台打包脚本
 docs/superpowers/specs/2026-10-21-apkinfoplus-design.md   设计文档
@@ -203,6 +233,7 @@ cargo clippy --workspace --all-targets # 零警告
 
 - 界面基于作者的 [windui](https://github.com/huanfeng/wind-ui-rust)
 - 库识别的思路与规则来自 [LibChecker](https://github.com/LibChecker/LibChecker)
+- macOS Quick Look 预览与缩略图功能的设计参考了 [ClickAPK](https://github.com/clearway-apps/ClickAPK)。
 
 库识别内嵌的规则数据与图标来自 [LibChecker-Rules](https://github.com/LibChecker/LibChecker-Rules)，
 按 Apache-2.0 分发（发布包内附 `LICENSE-LibChecker-Rules.txt`）；我们只重新打包（合并详情文件、改用压缩），

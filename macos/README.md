@@ -2,7 +2,9 @@
 
 [预览](APKPreview/PreviewViewController.swift)和[缩略图](APKThumbnail/ThumbnailProvider.swift)共用 Swift 接口，各自静态链接 Rust 解析核心。只处理单个 APK，不依赖主程序进程。命令行测试无需注册 Finder 扩展。
 
-## ARM64 本地打包与 Quick Look 验收
+## Quick Look
+
+### ARM64 本地打包与验证
 
 在仓库根目录运行 `bash scripts/package-macos-arm64.sh`，或在末尾指定另一个输出目录。需要已有的 LibChecker 规则包和许可证、Python 3.11+、ARM64 Rust 工具链和 Apple Command Line Tools。脚本默认生成 `dist/APK Info Plus.app`，遇到同名包会停止。先签名两个沙箱扩展，再对宿主做本地临时签名并校验整个包。构建脚本不会安装应用或登记扩展。
 
@@ -21,6 +23,23 @@ pluginkit -m -A -D -v -i to.feng.apkinfoplus.thumbnail
 核对输出的扩展路径后，在 Finder 中选中一个有图标的 APK，按空格检查应用名、包名和版本，再在启用了图标预览的目录中检查缩略图。无可用图标时，预览仍显示基础信息，缩略图交由系统回退。`qlmanage -p "/path/to/app.apk"` 可以单独检查系统预览面板。导出模式无法可靠验证视图型预览。
 
 移动或移除测试包之前，可用 `pluginkit -r "$plugins/APKPreview.appex"` 和 `pluginkit -r "$plugins/APKThumbnail.appex"` 取消对应路径的测试登记。
+
+## 性能实测
+
+两个扩展共用 [Rust 轻量接口](../crates/core/src/load/preview.rs)。预览只解析展示所需的清单字段、资源和图标，并从 ZIP 条目路径识别 ABI。缩略图只请求主图标。位图保持原编码，由 Swift 按显示尺寸降采样。XML 图标由 Rust 按请求尺寸渲染。
+
+下表来自 macOS 15.8.5 上的 ARM64 Release 测试，使用同一组 10 个 APK，共 224.80 MiB。完整流程包含整包哈希等额外工作。前两行可用于对比 ZIP 读取优化的效果，后两行展示 Quick Look 两种请求各自的开销。
+
+| Rust 解析模式 | 逻辑读取合计 | 典型峰值 RSS | 耗时合计 |
+|---|---:|---:|---:|
+| 上游 v0.7.0 完整流程 | 539.33 MiB | 16.72 MiB | 1135.10 ms |
+| 优化后完整流程 | 270.60 MiB | 16.59 MiB | 1122.20 ms |
+| 基础信息和图标 `load_preview` | 7.28 MiB | 5.09 MiB | 67.13 ms |
+| 仅图标 `load_thumbnail` | 7.28 MiB | 5.07 MiB | 66.56 ms |
+
+每个样本预热后，用独立进程运行 12 次。耗时取各样本中位数之和，典型峰值 RSS 取各样本峰值中位数的中位数。逻辑读取量另用计数器测量 5 轮，包含预读和重复读取。样本已缓存，无法据此推算 SSD 实际读取量。
+
+测试只覆盖 Rust 解析层。轻量模式包含 XML 图标渲染，不含 Swift 位图解码、扩展启动或 Finder 界面绘制。实际耗时和内存会随资源表、图标格式及并发请求数变化。
 
 ## 静态库与命令行验证
 

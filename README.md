@@ -2,9 +2,24 @@
 
 English | [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/huanfeng/ApkInfoPlus)](https://github.com/huanfeng/ApkInfoPlus/releases)
+[![Upstream CI](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/huanfeng/ApkInfoPlus/actions/workflows/ci.yml)
+[![Upstream release](https://img.shields.io/github/v/release/huanfeng/ApkInfoPlus?label=upstream)](https://github.com/huanfeng/ApkInfoPlus/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## Quick Look for APKs on Apple Silicon
+
+This fork of [huanfeng/ApkInfoPlus v0.7.0](https://github.com/huanfeng/ApkInfoPlus/tree/v0.7.0) adds two macOS extensions.
+Select a single `.apk` in Finder and press **Space** to see its name, package ID, version, size, SDK levels, native architectures and permission count. With icon previews enabled, Finder can also show the app icon as the file thumbnail.
+
+| Quick Look preview | File thumbnail |
+|:---:|:---:|
+| <img src="docs/images/quicklook-preview.png" width="520" alt="Quick Look showing package details for Quick Look Demo"> | <img src="docs/images/quicklook-thumbnail.png" width="96" alt="APK thumbnail with the demo app icon"> |
+
+[Build the ARM64 app](#build-with-quick-look) to get both extensions. The preview uses Chinese labels. Both extensions read the selected file without starting the desktop app or invoking ADB. The desktop app still handles split packages and AAB files.
+
+The Rust parser skips DEX analysis, signature parsing and whole-file hashing for Quick Look. Across 10 APKs totaling 224.80 MiB, each lightweight mode recorded 7.28 MiB of logical reads. [Benchmark details](macos/README.md#性能实测) cover logical reads and peak memory in the parser.
+
+## APK Info Plus desktop app
 
 A lightweight, cross-platform (Windows / macOS / Linux) viewer and installer for Android packages. Drop in an APK / XAPK / APKM / APKS / AAB file and see package details, icons, permissions, signature certificates and third-party SDKs at a glance — and install straight to a connected phone.
 
@@ -65,7 +80,7 @@ The interface follows the system language automatically — English unless a Chi
 
 ## Installation
 
-Download from [Releases](https://github.com/huanfeng/ApkInfoPlus/releases):
+The original desktop app is available from [upstream releases](https://github.com/huanfeng/ApkInfoPlus/releases). These packages omit the Quick Look extensions.
 
 | Platform | File |
 |---|---|
@@ -118,6 +133,19 @@ Settings → About shows the path in use.
 
 ## Building
 
+### Build with Quick Look
+
+On Apple Silicon, use a current stable Rust toolchain with the `aarch64-apple-darwin` target, Python 3.11+ and Apple Command Line Tools with Swift 6. Run these commands at the root of this fork.
+
+```sh
+python3 scripts/sync-libchecker-rules.py
+bash scripts/package-macos-arm64.sh
+```
+
+The script produces an ad hoc signed `dist/APK Info Plus.app` and checks the nested signatures. It stops if that bundle already exists. Move the app to Applications before testing in Finder, or follow the [local testing instructions](macos/README.md#quick-look) to register the extensions in place. The universal DMG build uses a separate script and omits Quick Look.
+
+### Desktop app and CLI
+
 `windui` defaults to the crates.io release. To develop against a local `wind-ui-rust` checkout, create `.cargo/config.toml`
 at the repository root (already in .gitignore):
 
@@ -162,6 +190,8 @@ Debug flags (not persisted to config): `--lang zh-CN` forces the UI language, `-
 ```
 crates/core   apkinfo-core: parsing core library (zip / axml / arsc / manifest / icon / signature / adb / installer / tools) + apkinfo CLI
 crates/app    apkinfoplus: windui desktop app (ui / state / actions / config / i18n)
+crates/apkinfo-ffi   Rust static library and C interface for Swift
+macos/               Swift parser wrapper, Quick Look extensions and tests
 packaging/                                                 macOS Info.plist, Linux .desktop
 scripts/                                                   version sync, LibChecker rule sync, Android permission / locale data generation, packaging scripts
 docs/superpowers/specs/2026-10-21-apkinfoplus-design.md   design document
@@ -203,6 +233,7 @@ This project is released under the MIT license.
 
 - The UI is built on the author's [windui](https://github.com/huanfeng/wind-ui-rust)
 - Library detection ideas and rules come from [LibChecker](https://github.com/LibChecker/LibChecker)
+- The design of the macOS Quick Look preview and thumbnail extensions was inspired by [ClickAPK](https://github.com/clearway-apps/ClickAPK).
 
 The rule data and icons embedded for library detection come from [LibChecker-Rules](https://github.com/LibChecker/LibChecker-Rules),
 distributed under Apache-2.0 (the release ships a `LICENSE-LibChecker-Rules.txt`); we only repack (merge detail files, switch to a compressed format)
