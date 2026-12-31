@@ -19,6 +19,12 @@ enum QuickLookTests {
     source.setFillColor(gray: 1, alpha: 1)
     source.fill(CGRect(x: 0, y: 0, width: 16, height: 8))
     let image = source.makeImage()!
+    let reply = APKThumbnailProvider.makeReply(image, size: CGSize(width: 64, height: 64))
+    if reply.responds(to: NSSelectorFromString("setIconFlavor:")),
+      reply.responds(to: NSSelectorFromString("iconFlavor"))
+    {
+      precondition((reply.value(forKey: "iconFlavor") as? NSNumber)?.intValue == 0)
+    }
     for (side, transform) in [(32, 1), (64, 1), (64, 2)] {
       let context = canvas(width: side, height: side)
       context.scaleBy(x: CGFloat(transform), y: CGFloat(transform))

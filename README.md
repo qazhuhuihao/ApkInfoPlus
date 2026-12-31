@@ -9,11 +9,15 @@ English | [简体中文](README.zh-CN.md)
 ## Quick Look for APKs on Apple Silicon
 
 This fork of [huanfeng/ApkInfoPlus v0.7.0](https://github.com/huanfeng/ApkInfoPlus/tree/v0.7.0) adds two macOS extensions.
-Select a single `.apk` in Finder and press **Space** to see its name, package ID, version, size, SDK levels, native architectures and permission count. With icon previews enabled, Finder can also show the app icon as the file thumbnail.
+Select a single `.apk` in Finder.
 
-| Quick Look preview | File thumbnail |
-|:---:|:---:|
-| <img src="docs/images/quicklook-preview.png" width="520" alt="Quick Look showing package details for Quick Look Demo"> | <img src="docs/images/quicklook-thumbnail.png" width="96" alt="APK thumbnail with the demo app icon"> |
+- Press **Space** to see the app name, package ID and version. The two columns below show the file size, CPU architectures (if present), declared permission count and Android versions for the minimum, target and compile SDK levels.
+- Press **⌘I** to open **Get Info** and expand **Preview**. The compact layout shows numeric SDK levels to leave room for the package ID and other details.
+- Enable icon previews in Finder to see the app icon as the file thumbnail. On supported systems, the icon retains its transparency and appears without a folded corner.
+
+| Quick Look (Space) | Get Info (⌘I) | Thumbnail |
+|:---:|:---:|:---:|
+| <img src="docs/images/quicklook-preview.png" width="468" alt="Quick Look Demo details and Android SDK levels"> | <img src="docs/images/quicklook-info.png" width="209" alt="Compact preview of Quick Look Demo"> | <img src="docs/images/quicklook-thumbnail.png" width="80" alt="Demo app icon with a transparent background"> |
 
 [Build the ARM64 app](#build-with-quick-look) to get both extensions. The preview uses Chinese labels. Both extensions read the selected file without starting the desktop app or invoking ADB. The desktop app still handles split packages and AAB files.
 

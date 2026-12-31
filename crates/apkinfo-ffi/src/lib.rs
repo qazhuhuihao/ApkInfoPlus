@@ -143,6 +143,12 @@ pub unsafe extern "C" fn apk_preview(
             },
         )
         .map_err(load_status)?;
+        // 预览只展示版本号，沿用主程序的 SDK 映射，省略系统代号。
+        let android_version = |sdk: Option<i64>| {
+            let name = sdk.and_then(apkinfo_core::info::android_version_name)?;
+            let version = name.split(" (").next()?;
+            Some(version.strip_suffix(".0").unwrap_or(version))
+        };
         let metadata = json!({
             "name": info.label,
             "packageName": info.package_name,
@@ -151,6 +157,9 @@ pub unsafe extern "C" fn apk_preview(
             "minSdk": info.min_sdk_version,
             "targetSdk": info.target_sdk_version,
             "compileSdk": info.compile_sdk_version,
+            "minAndroid": android_version(info.min_sdk_version),
+            "targetAndroid": android_version(info.target_sdk_version),
+            "compileAndroid": android_version(info.compile_sdk_version),
             "fileSize": info.size,
             "architectures": info.native_codes,
             "permissionCount": info.permission_count,

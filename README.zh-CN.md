@@ -9,11 +9,15 @@
 ## 在 Apple Silicon Mac 上预览 APK
 
 本仓库基于 [huanfeng/ApkInfoPlus v0.7.0](https://github.com/huanfeng/ApkInfoPlus/tree/v0.7.0)，新增两个 macOS 扩展。
-在 Finder 中选中单个 `.apk`，按 **空格键** 即可查看应用名称、包名、版本、文件大小、SDK 版本、原生库架构和声明的权限数量。开启图标预览后，Finder 还能用应用图标显示文件缩略图。
+在 Finder 中选中一个 `.apk` 文件。
 
-| 空格预览 | 文件缩略图 |
-|:---:|:---:|
-| <img src="docs/images/quicklook-preview.png" width="520" alt="Quick Look 显示示例应用的包名、版本和 SDK 等信息"> | <img src="docs/images/quicklook-thumbnail.png" width="96" alt="使用示例应用图标的 APK 缩略图"> |
+- 按 **空格键** 查看应用名称、包名和版本。下方分栏展示文件大小、CPU 架构（如有）、声明权限数，以及最低、目标和编译 SDK 对应的 Android 版本。
+- 按 **⌘I** 打开“显示简介”，展开“预览”即可查看紧凑布局。窄窗口中只显示 SDK 数值，给包名和其他信息留出空间。
+- 开启 Finder 图标预览后，文件缩略图会使用应用图标。系统支持时保留透明背景，去掉文件折角。
+
+| 空格预览 | 显示简介（⌘I） | 文件缩略图 |
+|:---:|:---:|:---:|
+| <img src="docs/images/quicklook-preview.png" width="468" alt="Quick Look Demo 的基本信息与 Android SDK"> | <img src="docs/images/quicklook-info.png" width="209" alt="Quick Look Demo 的紧凑预览"> | <img src="docs/images/quicklook-thumbnail.png" width="80" alt="透明背景的示例应用图标"> |
 
 请按[带 Quick Look 的 ARM64 构建说明](#构建带-quick-look-的-arm64-应用)打包。两个扩展只读所选文件，无需启动主程序或调用 ADB。分包和 AAB 仍用主程序查看。
 

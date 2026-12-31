@@ -14,14 +14,22 @@ final class APKThumbnailProvider: QLThumbnailProvider {
       }
       // 没有可用图标时交给系统回退，不再请求完整预览。
       guard let image else { throw CocoaError(.fileReadUnknown) }
-      let reply = QLThumbnailReply(contextSize: size) { context in
-        Self.draw(image, in: context)
-        return true
-      }
-      handler(reply, nil)
+      handler(Self.makeReply(image, size: size), nil)
     } catch {
       handler(nil, error)
     }
+  }
+
+  static func makeReply(_ image: CGImage, size: CGSize) -> QLThumbnailReply {
+    let reply = QLThumbnailReply(contextSize: size) { context in
+      draw(image, in: context)
+      return true
+    }
+    // 私有样式 0 保留透明区域，去掉 Finder 的纸张和折角。接口不可用时沿用系统默认样式。
+    if reply.responds(to: NSSelectorFromString("setIconFlavor:")) {
+      reply.setValue(0, forKey: "iconFlavor")
+    }
+    return reply
   }
 
   static func draw(_ image: CGImage, in context: CGContext) {

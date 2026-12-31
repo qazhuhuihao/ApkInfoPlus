@@ -9,6 +9,9 @@ struct APKMetadata: Decodable, Equatable {
   let minSdk: Int64?
   let targetSdk: Int64?
   let compileSdk: Int64?
+  let minAndroid: String?
+  let targetAndroid: String?
+  let compileAndroid: String?
   let fileSize: UInt64
   let architectures: [String]
   let permissionCount: Int
