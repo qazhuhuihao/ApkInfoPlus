@@ -23,8 +23,8 @@ The Rust parser skips DEX analysis, signature parsing and whole-file hashing for
 
 A lightweight, cross-platform (Windows / macOS / Linux) viewer and installer for Android packages. Drop in an APK / XAPK / APKM / APKS / AAB file and see package details, icons, permissions, signature certificates and third-party SDKs at a glance — and install straight to a connected phone.
 
-A Rust + [windui](https://github.com/huanfeng/wind-ui-rust) rewrite of the Flutter app [ApkInfoTool](https://github.com/huanfeng/ApkInfoTool):
-same features with enhancements, rebuilt to native desktop standards for size, startup speed and memory use.
+The original developer, huanfeng, rewrote the Flutter app [ApkInfoTool](https://github.com/huanfeng/ApkInfoTool) in Rust using [windui](https://github.com/huanfeng/wind-ui-rust).
+The native desktop version builds on the original features and focuses on app size, startup time and memory use.
 
 The interface follows the system language automatically — English unless a Chinese locale is detected — and can be switched anytime in Settings (seven languages).
 
@@ -231,10 +231,12 @@ The core library has several `#[ignore]` manual comparison tests, run by pointin
 
 This project is released under the MIT license.
 
-- The UI is built on the author's [windui](https://github.com/huanfeng/wind-ui-rust)
-- Library detection ideas and rules come from [LibChecker](https://github.com/LibChecker/LibChecker)
+- Thanks to [huanfeng](https://github.com/huanfeng) for developing and open-sourcing [APK Info Plus](https://github.com/huanfeng/ApkInfoPlus).
+- The desktop app uses [windui](https://github.com/huanfeng/wind-ui-rust), a UI framework by huanfeng.
+- Library detection ideas and rules come from [LibChecker](https://github.com/LibChecker/LibChecker).
 - The design of the macOS Quick Look preview and thumbnail extensions was inspired by [ClickAPK](https://github.com/clearway-apps/ClickAPK).
 
 The rule data and icons embedded for library detection come from [LibChecker-Rules](https://github.com/LibChecker/LibChecker-Rules),
-distributed under Apache-2.0 (the release ships a `LICENSE-LibChecker-Rules.txt`); we only repack (merge detail files, switch to a compressed format)
-and never modify rule content. Icons are the respective vendors' trademarks, used solely to identify each SDK.
+distributed under Apache-2.0. The release includes `LICENSE-LibChecker-Rules.txt`.
+The build script merges detail files and applies compression without changing the rules.
+The icons are trademarks of their respective owners and are used only to identify SDKs.

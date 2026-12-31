@@ -24,8 +24,8 @@ Quick Look 直接调用 Rust 轻量接口，跳过 DEX 分析、签名解析和�
 轻量、跨平台（Windows / macOS / Linux）的 Android 安装包查看与安装工具。拖一个 APK / XAPK / APKM / APKS / AAB 进来，
 包信息、图标、权限、签名证书、用到的第三方 SDK 一眼看全，还能直接装到手机上。
 
-由 Flutter 版 [ApkInfoTool](https://github.com/huanfeng/ApkInfoTool) 用 Rust + [windui](https://github.com/huanfeng/wind-ui-rust) 重写而来：
-功能保留并增强，体积、启动速度与内存占用按原生桌面工具的标准重做。
+原作者 huanfeng 使用 Rust 和 [windui](https://github.com/huanfeng/wind-ui-rust) 重写了自己的 Flutter 应用 [ApkInfoTool](https://github.com/huanfeng/ApkInfoTool)。
+原生桌面版在保留并增强原有功能的同时，针对应用体积、启动速度和内存占用进行了优化。
 
 界面语言默认跟随系统 locale——非中文环境自动显示英文——也可随时在设置里切换（7 种语言）。
 
@@ -231,10 +231,11 @@ cargo clippy --workspace --all-targets # 零警告
 
 本项目以 MIT 许可证发布。
 
-- 界面基于作者的 [windui](https://github.com/huanfeng/wind-ui-rust)
-- 库识别的思路与规则来自 [LibChecker](https://github.com/LibChecker/LibChecker)
+- 感谢 [huanfeng](https://github.com/huanfeng) 开发并开源原项目 [ApkInfoPlus](https://github.com/huanfeng/ApkInfoPlus)。
+- 桌面应用界面基于 huanfeng 开发的 [windui](https://github.com/huanfeng/wind-ui-rust)。
+- 库识别的思路与规则来自 [LibChecker](https://github.com/LibChecker/LibChecker)。
 - macOS Quick Look 预览与缩略图功能的设计参考了 [ClickAPK](https://github.com/clearway-apps/ClickAPK)。
 
 库识别内嵌的规则数据与图标来自 [LibChecker-Rules](https://github.com/LibChecker/LibChecker-Rules)，
-按 Apache-2.0 分发（发布包内附 `LICENSE-LibChecker-Rules.txt`）；我们只重新打包（合并详情文件、改用压缩），
-不修改规则内容。图标为各厂商商标，仅用于标识对应 SDK。
+按 Apache-2.0 分发，发布包内附 `LICENSE-LibChecker-Rules.txt`。
+打包脚本仅合并详情文件并压缩数据，不修改规则内容。图标为各厂商商标，仅用于标识对应 SDK。
